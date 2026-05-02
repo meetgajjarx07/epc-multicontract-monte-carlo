@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monte Carlo Simulator: EPC vs Multi-Contract in Renewable Energy</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --navy: #1B2A4A;
+    --orange: #D97706;
+    --bg: #F7F5F1;
+    --card: #FFFFFF;
+    --line: #E2E0DA;
+    --text: #1B2A4A;
+    --muted: #5C6B83;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Times New Roman', Georgia, serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    background: var(--navy);
+    color: white;
+    padding: 28px 40px;
+    border-bottom: 4px solid var(--orange);
+  }
+  header h1 {
+    margin: 0 0 6px 0;
+    font-size: 26px;
+    font-weight: bold;
+  }
+  header .sub {
+    margin: 0;
+    font-size: 14px;
+    color: #C9D1E0;
+    font-style: italic;
+  }
+  .meta {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #8FA0BF;
+  }
+  main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 28px 24px 60px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 24px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 22px 24px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .card h2 {
+    margin: 0 0 14px 0;
+    font-size: 18px;
+    color: var(--navy);
+    border-bottom: 2px solid var(--orange);
+    padding-bottom: 6px;
+  }
+  .card h3 {
+    font-size: 15px;
+    margin: 16px 0 6px 0;
+    color: var(--navy);
+  }
+  label {
+    display: block;
+    font-size: 13px;
+    margin: 10px 0 4px 0;
+    color: var(--muted);
+    font-weight: bold;
+  }
+  select, input[type="number"] {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    width: 100%;
+    background: white;
+  }
+  select:focus, input:focus {
+    outline: 2px solid var(--orange);
+    outline-offset: -1px;
+  }
+  .input-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .input-grid label { font-size: 11px; margin-bottom: 2px; }
+  .small-note {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-style: italic;
+  }
+  button {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: bold;
+    padding: 10px 18px;
+    background: var(--orange);
+    color: white;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    width: 100%;
+    margin-top: 18px;
+    letter-spacing: 0.3px;
+  }
+  button:hover { background: #B45F05; }
+  button:disabled { background: #B0B0B0; cursor: not-allowed; }
+  .preset-btn {
+    background: var(--navy);
+    font-size: 12px;
+    padding: 6px 8px;
+    margin-top: 6px;
+    width: auto;
+  }
+  .preset-btn:hover { background: #0F1A30; }
+  .preset-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .results {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+  .result-card {
+    background: linear-gradient(180deg, #F0EFEA 0%, #FFFFFF 100%);
+    border-left: 4px solid var(--navy);
+    padding: 12px 16px;
+    border-radius: 3px;
+  }
+  .result-card.mc { border-left-color: var(--orange); }
+  .result-card .scenario {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+    font-weight: bold;
+    margin-bottom: 6px;
+  }
+  .result-card .stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    padding: 2px 0;
+  }
+  .result-card .stat-row .label { color: var(--muted); }
+  .result-card .stat-row .value { font-weight: bold; }
+  .result-card .stat-row.headline {
+    border-top: 1px solid var(--line);
+    margin-top: 6px;
+    padding-top: 6px;
+    font-size: 14px;
+  }
+  .canvas-wrap {
+    margin-top: 18px;
+    height: 300px;
+    position: relative;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 14px;
+    font-size: 13px;
+  }
+  th, td {
+    border-bottom: 1px solid var(--line);
+    padding: 8px 6px;
+    text-align: left;
+  }
+  th {
+    background: var(--navy);
+    color: white;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.epc-row { background: rgba(27, 42, 74, 0.04); }
+  tr.mc-row { background: rgba(217, 119, 6, 0.05); }
+  .winner-flag {
+    display: inline-block;
+    background: var(--orange);
+    color: white;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 2px;
+    margin-left: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .legend {
+    display: flex;
+    gap: 14px;
+    font-size: 12px;
+    margin: 8px 0;
+    color: var(--muted);
+  }
+  .legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  .epc-dot { background: var(--navy); }
+  .mc-dot { background: var(--orange); }
+  .info-banner {
+    background: #FFF8E1;
+    border: 1px solid #F0D78C;
+    color: #6E5A12;
+    padding: 10px 14px;
+    border-radius: 3px;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+  @media (max-width: 900px) {
+    .row { grid-template-columns: 1fr; }
+    .results { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Monte Carlo Risk Simulator: EPC vs Multi-Contract Delivery</h1>
+  <p class="sub">Renewable Energy Projects (Solar PV, Onshore Wind, Offshore Wind)</p>
+  <div class="meta">
+    UEL MSc Engineering Management &middot; Module EG7030 &middot; Student ID U2824588 &middot;
+    Companion to dissertation by U2824588 (Supervisor: Dr Gaurav Kirti Patel)
+  </div>
+</header>
+
+<main>
+
+<div class="info-banner">
+  <strong>How it works:</strong>
+  This simulator runs <strong>10,000 Monte Carlo iterations</strong> in your browser, sampling cost overrun and schedule delay from triangular probability distributions. Default ranges are calibrated to the 15 source literature base used in the dissertation. Adjust the inputs to test your own assumptions or use the preset buttons to load each renewable technology.
+</div>
+
+<div class="row">
+
+  <!-- Input Panel -->
+  <section class="card">
+    <h2>1. Configure Scenario</h2>
+
+    <label>Renewable Technology Preset</label>
+    <div class="preset-row">
+      <button class="preset-btn" onclick="loadPreset('Solar PV')">Solar PV</button>
+      <button class="preset-btn" onclick="loadPreset('Onshore Wind')">Onshore Wind</button>
+      <button class="preset-btn" onclick="loadPreset('Offshore Wind')">Offshore Wind</button>
+    </div>
+    <p class="small-note" id="preset-note">Default: Solar PV (loaded).</p>
+
+    <h3>EPC Delivery: Cost Overrun Range (%)</h3>
+    <div class="input-grid">
+      <div><label>Min</label><input type="number" id="epc-cost-min" value="-2" step="0.5"></div>
+      <div><label>Mode</label><input type="number" id="epc-cost-mode" value="8" step="0.5"></div>
+      <div><label>Max</label><input type="number" id="epc-cost-max" value="18" step="0.5"></div>
+    </div>
+
+    <h3>EPC Delivery: Schedule Delay Range (%)</h3>
+    <div class="input-grid">
+      <div><label>Min</label><input type="number" id="epc-sched-min" value="0" step="0.5"></div>
+      <div><label>Mode</label><input type="number" id="epc-sched-mode" value="5" step="0.5"></div>
+      <div><label>Max</label><input type="number" id="epc-sched-max" value="20" step="0.5"></div>
+    </div>
+
+    <h3>Multi-Contract: Cost Overrun Range (%)</h3>
+    <div class="input-grid">
+      <div><label>Min</label><input type="number" id="mc-cost-min" value="-5" step="0.5"></div>
+      <div><label>Mode</label><input type="number" id="mc-cost-mode" value="12" step="0.5"></div>
+      <div><label>Max</label><input type="number" id="mc-cost-max" value="35" step="0.5"></div>
+    </div>
+
+    <h3>Multi-Contract: Schedule Delay Range (%)</h3>
+    <div class="input-grid">
+      <div><label>Min</label><input type="number" id="mc-sched-min" value="0" step="0.5"></div>
+      <div><label>Mode</label><input type="number" id="mc-sched-mode" value="12" step="0.5"></div>
+      <div><label>Max</label><input type="number" id="mc-sched-max" value="40" step="0.5"></div>
+    </div>
+
+    <h3>Iterations</h3>
+    <input type="number" id="iterations" value="10000" min="1000" max="100000" step="1000">
+    <p class="small-note">10,000 is standard for project finance Monte Carlo (AACE 57R-09).</p>
+
+    <button onclick="runSimulation()">Run Monte Carlo Simulation</button>
+  </section>
+
+  <!-- Output Panel -->
+  <section class="card">
+    <h2>2. Simulation Results</h2>
+    <p id="run-info" class="small-note">Press the button to run the simulation. Click a preset above to start with calibrated ranges from the dissertation evidence.</p>
+
+    <div class="legend">
+      <span><span class="legend-dot epc-dot"></span>EPC Delivery</span>
+      <span><span class="legend-dot mc-dot"></span>Multi-Contract Delivery</span>
+    </div>
+
+    <div class="results">
+      <div class="result-card" id="epc-results">
+        <div class="scenario">EPC Delivery</div>
+        <div class="stat-row"><span class="label">Cost Overrun P50</span><span class="value" id="epc-cost-p50">--</span></div>
+        <div class="stat-row"><span class="label">Cost Overrun P80</span><span class="value" id="epc-cost-p80">--</span></div>
+        <div class="stat-row"><span class="label">Cost Overrun P90</span><span class="value" id="epc-cost-p90">--</span></div>
+        <div class="stat-row"><span class="label">Mean</span><span class="value" id="epc-cost-mean">--</span></div>
+        <div class="stat-row headline"><span class="label">P(Cost &lt; 20%)</span><span class="value" id="epc-cost-prob20">--</span></div>
+        <div class="stat-row"><span class="label">Schedule Delay P50</span><span class="value" id="epc-sched-p50">--</span></div>
+        <div class="stat-row"><span class="label">Schedule Delay P90</span><span class="value" id="epc-sched-p90">--</span></div>
+        <div class="stat-row headline"><span class="label">P(Schedule &lt; 30%)</span><span class="value" id="epc-sched-prob30">--</span></div>
+      </div>
+
+      <div class="result-card mc" id="mc-results">
+        <div class="scenario">Multi-Contract Delivery</div>
+        <div class="stat-row"><span class="label">Cost Overrun P50</span><span class="value" id="mc-cost-p50">--</span></div>
+        <div class="stat-row"><span class="label">Cost Overrun P80</span><span class="value" id="mc-cost-p80">--</span></div>
+        <div class="stat-row"><span class="label">Cost Overrun P90</span><span class="value" id="mc-cost-p90">--</span></div>
+        <div class="stat-row"><span class="label">Mean</span><span class="value" id="mc-cost-mean">--</span></div>
+        <div class="stat-row headline"><span class="label">P(Cost &lt; 20%)</span><span class="value" id="mc-cost-prob20">--</span></div>
+        <div class="stat-row"><span class="label">Schedule Delay P50</span><span class="value" id="mc-sched-p50">--</span></div>
+        <div class="stat-row"><span class="label">Schedule Delay P90</span><span class="value" id="mc-sched-p90">--</span></div>
+        <div class="stat-row headline"><span class="label">P(Schedule &lt; 30%)</span><span class="value" id="mc-sched-prob30">--</span></div>
+      </div>
+    </div>
+
+    <h3>Cost Overrun Distribution</h3>
+    <div class="canvas-wrap"><canvas id="cost-chart"></canvas></div>
+
+    <h3>Schedule Delay Distribution</h3>
+    <div class="canvas-wrap"><canvas id="sched-chart"></canvas></div>
+
+    <h3>Cumulative Distribution: Cost Overrun</h3>
+    <div class="canvas-wrap"><canvas id="cdf-chart"></canvas></div>
+
+    <h3>Recommendation</h3>
+    <p id="recommendation" style="font-size: 14px; padding: 10px; background: #F0EFEA; border-radius: 3px;">
+      Run the simulation to see a recommendation based on lower median cost, lower P90 tail risk, and higher probability of staying within thresholds.
+    </p>
+
+  </section>
+
+</div>
+
+<footer>
+  Method: Triangular Monte Carlo (NumPy-equivalent inverse CDF sampling) &middot;
+  Inputs anchored in: Sovacool et al. (2014), PwC Middle East (2023), White and Case (2024a, 2024b),
+  Akin Gump (2018), Alvarez-Pozo et al. (2024), Aramali et al. (2024), Sovacool & Ryu (2025), and other dissertation sources.
+  &middot; Method reference: AACE 57R-09; Vose (2008).
+</footer>
+
+</main>
+
+<script>
+// ========================================================
+// PRESETS (calibrated to 15-source literature base)
+// ========================================================
+const PRESETS = {
+  'Solar PV': {
+    epc:   { costMin: -2, costMode: 8,  costMax: 18, schedMin: 0, schedMode: 5,  schedMax: 20 },
+    mc:    { costMin: -5, costMode: 12, costMax: 35, schedMin: 0, schedMode: 12, schedMax: 40 },
+    note: 'Solar PV: smallest scope, well-defined modules. Sources: PwC ME (2023), Sovacool (2014).'
+  },
+  'Onshore Wind': {
+    epc:   { costMin: 0, costMode: 12, costMax: 25, schedMin: 5,  schedMode: 15, schedMax: 35 },
+    mc:    { costMin: 0, costMode: 20, costMax: 50, schedMin: 5,  schedMode: 25, schedMax: 60 },
+    note: 'Onshore Wind: NSIP / turbine supply complexity. Sources: Gumber (2024), Aramali (2024).'
+  },
+  'Offshore Wind': {
+    epc:   { costMin: 5, costMode: 18, costMax: 35, schedMin: 10, schedMode: 22, schedMax: 50 },
+    mc:    { costMin: 5, costMode: 28, costMax: 70, schedMin: 10, schedMode: 35, schedMax: 80 },
+    note: 'Offshore Wind: vessel/port constraints. Sources: White & Case (2024b), Sovacool & Ryu (2025).'
+  }
+};
+
+function loadPreset(tech) {
+  const p = PRESETS[tech];
+  document.getElementById('epc-cost-min').value  = p.epc.costMin;
+  document.getElementById('epc-cost-mode').value = p.epc.costMode;
+  document.getElementById('epc-cost-max').value  = p.epc.costMax;
+  document.getElementById('epc-sched-min').value  = p.epc.schedMin;
+  document.getElementById('epc-sched-mode').value = p.epc.schedMode;
+  document.getElementById('epc-sched-max').value  = p.epc.schedMax;
+  document.getElementById('mc-cost-min').value  = p.mc.costMin;
+  document.getElementById('mc-cost-mode').value = p.mc.costMode;
+  document.getElementById('mc-cost-max').value  = p.mc.costMax;
+  document.getElementById('mc-sched-min').value  = p.mc.schedMin;
+  document.getElementById('mc-sched-mode').value = p.mc.schedMode;
+  document.getElementById('mc-sched-max').value  = p.mc.schedMax;
+  document.getElementById('preset-note').innerText = p.note;
+  document.getElementById('preset-note').style.color = '#6E5A12';
+}
+
+// ========================================================
+// CORE: TRIANGULAR SAMPLING (Inverse CDF method)
+// ========================================================
+function triangularSample(min, mode, max) {
+  if (max <= min) return min;
+  const u = Math.random();
+  const F = (mode - min) / (max - min);
+  if (u < F) {
+    return min + Math.sqrt(u * (max - min) * (mode - min));
+  } else {
+    return max - Math.sqrt((1 - u) * (max - min) * (max - mode));
+  }
+}
+
+function runScenario(min, mode, max, n) {
+  const samples = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    samples[i] = triangularSample(min, mode, max);
+  }
+  return samples;
+}
+
+function percentile(arr, p) {
+  const sorted = Array.from(arr).sort((a,b) => a-b);
+  const idx = Math.min(sorted.length - 1, Math.floor(p / 100 * sorted.length));
+  return sorted[idx];
+}
+
+function mean(arr) {
+  let s = 0;
+  for (let i = 0; i < arr.length; i++) s += arr[i];
+  return s / arr.length;
+}
+
+function probUnder(arr, threshold) {
+  let count = 0;
+  for (let i = 0; i < arr.length; i++) if (arr[i] < threshold) count++;
+  return count / arr.length;
+}
+
+// ========================================================
+// HISTOGRAM HELPERS
+// ========================================================
+function histogram(samples, nBins, gMin, gMax) {
+  const bins = new Array(nBins).fill(0);
+  const width = (gMax - gMin) / nBins;
+  for (let i = 0; i < samples.length; i++) {
+    let idx = Math.floor((samples[i] - gMin) / width);
+    if (idx < 0) idx = 0;
+    if (idx >= nBins) idx = nBins - 1;
+    bins[idx]++;
+  }
+  const labels = [];
+  for (let i = 0; i < nBins; i++) {
+    labels.push((gMin + i*width).toFixed(0));
+  }
+  return { labels, bins };
+}
+
+function cdf(samples) {
+  const sorted = Array.from(samples).sort((a,b) => a-b);
+  const n = sorted.length;
+  const points = [];
+  const stride = Math.max(1, Math.floor(n / 100));
+  for (let i = 0; i < n; i += stride) {
+    points.push({ x: sorted[i], y: (i+1)/n });
+  }
+  points.push({ x: sorted[n-1], y: 1.0 });
+  return points;
+}
+
+// ========================================================
+// CHART INSTANCES
+// ========================================================
+let costChart = null;
+let schedChart = null;
+let cdfChart = null;
+
+const NAVY   = '#1B2A4A';
+const ORANGE = '#D97706';
+
+Chart.defaults.font.family = "'Times New Roman', Georgia, serif";
+Chart.defaults.font.size = 12;
+Chart.defaults.color = '#1B2A4A';
+
+function drawHistogram(canvasId, existing, epcSamples, mcSamples, title) {
+  const allMin = Math.min(...epcSamples.slice(0, 100), ...mcSamples.slice(0, 100));
+  // We want a stable global range. Use the min/max of both arrays.
+  let gMin = Infinity, gMax = -Infinity;
+  for (let i = 0; i < epcSamples.length; i++) {
+    if (epcSamples[i] < gMin) gMin = epcSamples[i];
+    if (epcSamples[i] > gMax) gMax = epcSamples[i];
+  }
+  for (let i = 0; i < mcSamples.length; i++) {
+    if (mcSamples[i] < gMin) gMin = mcSamples[i];
+    if (mcSamples[i] > gMax) gMax = mcSamples[i];
+  }
+  // round to nicer bounds
+  gMin = Math.floor(gMin);
+  gMax = Math.ceil(gMax);
+  const nBins = 30;
+  const epcH = histogram(epcSamples, nBins, gMin, gMax);
+  const mcH  = histogram(mcSamples,  nBins, gMin, gMax);
+
+  if (existing) existing.destroy();
+  return new Chart(document.getElementById(canvasId), {
+    type: 'bar',
+    data: {
+      labels: epcH.labels,
+      datasets: [
+        { label: 'EPC',           data: epcH.bins, backgroundColor: NAVY+'BB',   borderColor: NAVY, borderWidth: 1 },
+        { label: 'Multi-Contract', data: mcH.bins,  backgroundColor: ORANGE+'BB', borderColor: ORANGE, borderWidth: 1 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        title: { display: true, text: title, font: { weight: 'bold', size: 13 } },
+        legend: { position: 'top' }
+      },
+      scales: {
+        x: { title: { display: true, text: 'Outcome (%)' }, stacked: false, grid: { display: false } },
+        y: { title: { display: true, text: 'Frequency' }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function drawCDF(canvasId, existing, epcSamples, mcSamples) {
+  const epcCDF = cdf(epcSamples);
+  const mcCDF  = cdf(mcSamples);
+  if (existing) existing.destroy();
+  return new Chart(document.getElementById(canvasId), {
+    type: 'line',
+    data: {
+      datasets: [
+        { label: 'EPC',           data: epcCDF, borderColor: NAVY,   backgroundColor: NAVY+'33',   tension: 0, pointRadius: 0, borderWidth: 2 },
+        { label: 'Multi-Contract', data: mcCDF,  borderColor: ORANGE, backgroundColor: ORANGE+'33', tension: 0, pointRadius: 0, borderWidth: 2 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        title: { display: true, text: 'Probability of Staying At or Below X% Cost Overrun', font: { weight: 'bold', size: 13 } },
+        legend: { position: 'top' }
+      },
+      scales: {
+        x: { type: 'linear', title: { display: true, text: 'Cost Overrun (%)' } },
+        y: { title: { display: true, text: 'Cumulative Probability' }, min: 0, max: 1 }
+      }
+    }
+  });
+}
+
+// ========================================================
+// MAIN: RUN BUTTON
+// ========================================================
+function runSimulation() {
+  const t0 = performance.now();
+
+  const N = parseInt(document.getElementById('iterations').value, 10);
+
+  const epcCostMin  = parseFloat(document.getElementById('epc-cost-min').value);
+  const epcCostMode = parseFloat(document.getElementById('epc-cost-mode').value);
+  const epcCostMax  = parseFloat(document.getElementById('epc-cost-max').value);
+  const epcSchedMin  = parseFloat(document.getElementById('epc-sched-min').value);
+  const epcSchedMode = parseFloat(document.getElementById('epc-sched-mode').value);
+  const epcSchedMax  = parseFloat(document.getElementById('epc-sched-max').value);
+  const mcCostMin  = parseFloat(document.getElementById('mc-cost-min').value);
+  const mcCostMode = parseFloat(document.getElementById('mc-cost-mode').value);
+  const mcCostMax  = parseFloat(document.getElementById('mc-cost-max').value);
+  const mcSchedMin  = parseFloat(document.getElementById('mc-sched-min').value);
+  const mcSchedMode = parseFloat(document.getElementById('mc-sched-mode').value);
+  const mcSchedMax  = parseFloat(document.getElementById('mc-sched-max').value);
+
+  // Validate
+  if (!(epcCostMin <= epcCostMode && epcCostMode <= epcCostMax) ||
+      !(epcSchedMin <= epcSchedMode && epcSchedMode <= epcSchedMax) ||
+      !(mcCostMin <= mcCostMode && mcCostMode <= mcCostMax) ||
+      !(mcSchedMin <= mcSchedMode && mcSchedMode <= mcSchedMax)) {
+    alert('Each distribution must satisfy: min <= mode <= max.');
+    return;
+  }
+
+  const epcCost = runScenario(epcCostMin, epcCostMode, epcCostMax, N);
+  const epcSched = runScenario(epcSchedMin, epcSchedMode, epcSchedMax, N);
+  const mcCost = runScenario(mcCostMin, mcCostMode, mcCostMax, N);
+  const mcSched = runScenario(mcSchedMin, mcSchedMode, mcSchedMax, N);
+
+  // Compute statistics
+  const stats = {
+    epc: {
+      costP50: percentile(epcCost, 50),
+      costP80: percentile(epcCost, 80),
+      costP90: percentile(epcCost, 90),
+      costMean: mean(epcCost),
+      costProb20: probUnder(epcCost, 20),
+      schedP50: percentile(epcSched, 50),
+      schedP90: percentile(epcSched, 90),
+      schedProb30: probUnder(epcSched, 30)
+    },
+    mc: {
+      costP50: percentile(mcCost, 50),
+      costP80: percentile(mcCost, 80),
+      costP90: percentile(mcCost, 90),
+      costMean: mean(mcCost),
+      costProb20: probUnder(mcCost, 20),
+      schedP50: percentile(mcSched, 50),
+      schedP90: percentile(mcSched, 90),
+      schedProb30: probUnder(mcSched, 30)
+    }
+  };
+
+  // Update result cards
+  const fmt = v => v.toFixed(1) + '%';
+  const pct = v => (v*100).toFixed(1) + '%';
+  document.getElementById('epc-cost-p50').innerText = fmt(stats.epc.costP50);
+  document.getElementById('epc-cost-p80').innerText = fmt(stats.epc.costP80);
+  document.getElementById('epc-cost-p90').innerText = fmt(stats.epc.costP90);
+  document.getElementById('epc-cost-mean').innerText = fmt(stats.epc.costMean);
+  document.getElementById('epc-cost-prob20').innerText = pct(stats.epc.costProb20);
+  document.getElementById('epc-sched-p50').innerText = fmt(stats.epc.schedP50);
+  document.getElementById('epc-sched-p90').innerText = fmt(stats.epc.schedP90);
+  document.getElementById('epc-sched-prob30').innerText = pct(stats.epc.schedProb30);
+  document.getElementById('mc-cost-p50').innerText = fmt(stats.mc.costP50);
+  document.getElementById('mc-cost-p80').innerText = fmt(stats.mc.costP80);
+  document.getElementById('mc-cost-p90').innerText = fmt(stats.mc.costP90);
+  document.getElementById('mc-cost-mean').innerText = fmt(stats.mc.costMean);
+  document.getElementById('mc-cost-prob20').innerText = pct(stats.mc.costProb20);
+  document.getElementById('mc-sched-p50').innerText = fmt(stats.mc.schedP50);
+  document.getElementById('mc-sched-p90').innerText = fmt(stats.mc.schedP90);
+  document.getElementById('mc-sched-prob30').innerText = pct(stats.mc.schedProb30);
+
+  // Charts
+  costChart  = drawHistogram('cost-chart', costChart, epcCost, mcCost,  'Cost Overrun (%) Distribution');
+  schedChart = drawHistogram('sched-chart', schedChart, epcSched, mcSched, 'Schedule Delay (%) Distribution');
+  cdfChart   = drawCDF('cdf-chart', cdfChart, epcCost, mcCost);
+
+  // Recommendation logic
+  let winner = '';
+  let detail = '';
+  const epcScore = (-stats.epc.costP50) + (-stats.epc.costP90 * 0.5) + (stats.epc.costProb20 * 30);
+  const mcScore  = (-stats.mc.costP50)  + (-stats.mc.costP90  * 0.5) + (stats.mc.costProb20  * 30);
+  if (epcScore > mcScore) {
+    winner = 'EPC Delivery';
+    const gap50 = (stats.mc.costP50 - stats.epc.costP50).toFixed(1);
+    const gap90 = (stats.mc.costP90 - stats.epc.costP90).toFixed(1);
+    detail = `EPC is recommended. Median cost overrun is ${gap50} percentage points lower than Multi-Contract, the P90 (lender stress test) is ${gap90} points lower, and the probability of staying within 20% cost overrun is ${pct(stats.epc.costProb20)} compared with ${pct(stats.mc.costProb20)} for Multi-Contract.`;
+  } else {
+    winner = 'Multi-Contract Delivery';
+    detail = `Multi-Contract is recommended for these specific inputs. This is unusual: review whether the EPC inputs reflect realistic risk premiums for this technology.`;
+  }
+
+  document.getElementById('recommendation').innerHTML =
+    `<strong>${winner}</strong> &mdash; ${detail}`.replaceAll('—','-');
+
+  const t1 = performance.now();
+  document.getElementById('run-info').innerText =
+    `Simulated ${N.toLocaleString()} iterations per scenario (${(2*N).toLocaleString()} total samples) in ${(t1-t0).toFixed(0)} ms.`;
+}
+
+// Auto-load Solar PV preset on page load
+window.addEventListener('DOMContentLoaded', () => {
+  loadPreset('Solar PV');
+});
+</script>
+
+</body>
+</html>
